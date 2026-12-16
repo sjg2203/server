@@ -568,6 +568,52 @@ $CONFIG = [
 	'token_auth_activity_update' => 60,
 
 	/**
+	 * Delete app passwords and other permanent tokens that have not been used for
+	 * this many seconds. Each use moves the date forward, so a client that keeps
+	 * syncing keeps its token. To cap the lifetime from the creation date
+	 * instead, use ``token_auth_max_lifetime``.
+	 *
+	 * Defaults to ``31536000`` (365 days)
+	 */
+	'token_auth_token_retention' => 60 * 60 * 24 * 365,
+
+	/**
+	 * Maximum lifetime in seconds of app passwords and other permanent tokens,
+	 * like the ones clients get through Login Flow v2 or OAuth2, counted from
+	 * their creation. Once expired, the token is rejected and the client has to
+	 * log in again, however often it is used. ``0`` means no limit.
+	 *
+	 * Unlike ``token_auth_token_retention``, activity does not extend it, and
+	 * OAuth2 refresh tokens can't renew it either. Users get a notification
+	 * 7 days and 24 hours before the expiration, and once it has expired. A
+	 * warning is skipped when the lifetime is not longer than its period.
+	 *
+	 * Only tokens created after setting this value are affected, existing tokens
+	 * keep their current expiration date.
+	 *
+	 * Expired tokens stay listed for ``token_auth_expired_token_retention``, so
+	 * users can still regenerate them in their security settings.
+	 *
+	 * Defaults to ``0``
+	 */
+	'token_auth_max_lifetime' => 0,
+
+	/**
+	 * Keep tokens past their expiration date for this many seconds before
+	 * deleting them. This covers tokens capped by ``token_auth_max_lifetime``
+	 * as well as OAuth2 and other tokens with an expiration date.
+	 *
+	 * During that time a client still sending the token is rejected without
+	 * counting as a failed login, users still see the token and can regenerate
+	 * it. Once deleted, the token is treated like a wrong password and counts
+	 * towards brute force protection, so keep this at least as long as devices
+	 * usually stay offline.
+	 *
+	 * Defaults to ``604800`` (7 days)
+	 */
+	'token_auth_expired_token_retention' => 60 * 60 * 24 * 7,
+
+	/**
 	 * Whether the brute force protection shipped with Nextcloud should be enabled or not.
 	 *
 	 * WARNING: Disabling this is discouraged for security reasons.
@@ -2476,6 +2522,9 @@ $CONFIG = [
 			'timeout' => 0,
 			// optional: use the CA bundle managed by Nextcloud instead of the system bundle. Default: false
 			'use_nextcloud_bundle' => false,
+			// optional: let clients download files directly from Azure with short-lived read-only
+			// shared access signatures instead of through Nextcloud. Default: false
+			'use_presigned_url' => false,
 		],
 	],
 
@@ -3012,9 +3061,9 @@ $CONFIG = [
 	 *
 	 *      occ files_external:create /mountpoint local null::null -c datadir=/path/to/data
 	 *
-	 * Defaults to ``true``
+	 * Defaults to ``false``
 	 */
-	'files_external_allow_create_new_local' => true,
+	'files_external_allow_create_new_local' => false,
 
 	/**
 	 * Specify how often the local filesystem (Nextcloud data/ directory and NFS
